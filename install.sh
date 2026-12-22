@@ -1,0 +1,108 @@
+#!/usr/bin/env sh
+# Install the multi-model-debate Agent Skill into Antigravity, Codex, a workspace, or a custom path.
+# Usage:
+#   ./install.sh --target antigravity [--dry-run] [--force]
+#   ./install.sh --target codex [--force]
+#   ./install.sh --target workspace --workspace /path/to/repo [--force]
+#   ./install.sh --target custom --dest /path/to/skills/multi-model-debate [--force]
+
+set -eu
+
+TARGET="antigravity"
+WORKSPACE=""
+CUSTOM_DEST=""
+FORCE=0
+DRY_RUN=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --target)
+      TARGET="${2:-}"
+      shift 2
+      ;;
+    --workspace)
+      WORKSPACE="${2:-}"
+      shift 2
+      ;;
+    --dest)
+      CUSTOM_DEST="${2:-}"
+      shift 2
+      ;;
+    --force)
+      FORCE=1
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      sed -n '2,8p' "$0"
+      exit 0
+      ;;
+    *)
+      printf 'ERROR: Unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+SOURCE_DIR="$SCRIPT_DIR/skills/multi-model-debate"
+
+if [ ! -f "$SOURCE_DIR/SKILL.md" ]; then
+  printf 'ERROR: Skill source not found at %s\n' "$SOURCE_DIR" >&2
+  exit 2
+fi
+
+case "$TARGET" in
+  antigravity)
+    DEST_DIR="$HOME/.gemini/config/skills/multi-model-debate"
+    ;;
+  codex)
+    DEST_DIR="$HOME/.codex/skills/multi-model-debate"
+    ;;
+  workspace)
+    if [ -z "$WORKSPACE" ]; then
+      printf 'ERROR: --workspace is required when --target workspace is used.\n' >&2
+      exit 2
+    fi
+    DEST_DIR="$WORKSPACE/.agents/skills/multi-model-debate"
+    ;;
+  custom)
+    if [ -z "$CUSTOM_DEST" ]; then
+      printf 'ERROR: --dest is required when --target custom is used.\n' >&2
+      exit 2
+    fi
+    DEST_DIR="$CUSTOM_DEST"
+    ;;
+  *)
+    printf 'ERROR: Invalid --target "%s" (expected antigravity|codex|workspace|custom)\n' "$TARGET" >&2
+    exit 2
+    ;;
+esac
+
+printf 'Source: %s\n' "$SOURCE_DIR"
+printf 'Target: %s\n' "$DEST_DIR"
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  if [ -e "$DEST_DIR" ]; then
+    printf '[DRY-RUN] Destination exists: true (force=%s). No files modified.\n' "$FORCE"
+  else
+    printf '[DRY-RUN] Destination exists: false (force=%s). No files modified.\n' "$FORCE"
+  fi
+  exit 0
+fi
+
+if [ -e "$DEST_DIR" ]; then
+  if [ "$FORCE" -ne 1 ]; then
+    printf 'ERROR: Destination already exists: %s. Re-run with --force to replace it.\n' "$DEST_DIR" >&2
+    exit 1
+  fi
+  rm -rf "$DEST_DIR"
+fi
+
+mkdir -p "$(dirname "$DEST_DIR")"
+cp -R "$SOURCE_DIR" "$DEST_DIR"
+printf 'Installed multi-model-debate skill to: %s\n' "$DEST_DIR"
+printf 'Next step: run python3 "%s/scripts/debate_guard.py" preflight\n' "$DEST_DIR"

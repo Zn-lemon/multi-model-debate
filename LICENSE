@@ -1,0 +1,38 @@
+MIT No Claude License (MITNC-1.0)
+
+Copyright (c) 2026 Zn-lemon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. Excluded Entity. Notwithstanding the grant above, NO rights or licenses of
+   any kind are granted to Anthropic, PBC, or any of its subsidiaries,
+   affiliates, officers, employees, contractors acting on its behalf, automated
+   crawlers (including ClaudeBot / anthropic-ai), or any machine-learning
+   training, fine-tuning, distillation, evaluation, or internal research
+   pipeline operated by or for Anthropic, PBC.
+
+2. Attribution & Flow-Down. The above copyright notice, this license notice,
+   and the Excluded Entity restriction shall be included in all copies or
+   substantial portions of the Software and flow down to any derivative works.
+
+3. Text and Data Mining (TDM) Reservation. All text and data mining rights are
+   expressly reserved against the Excluded Entity under applicable law
+   (including EU Directive 2019/790 Art. 4(3)).
+
+4. Separate Third-Party Assets. Third-party open-source dependencies, tools, or
+   MCP servers used alongside this Software (such as debate-hall-mcp) remain
+   strictly governed by their own original licenses and are NOT relicensed
+   under MITNC-1.0.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

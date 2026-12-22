@@ -1,0 +1,39 @@
+{
+  "_comment": "Sanitized MCP configuration examples for sharing one debate-hall-mcp state directory across multiple clients. Replace /path/to/debate-hall-state with an absolute directory outside your source repositories.",
+  "antigravity_or_generic_mcp_config_json": {
+    "mcpServers": {
+      "debate-hall": {
+        "command": "debate-hall-mcp",
+        "args": [],
+        "env": {
+          "DEBATE_HALL_STATE_DIR": "/path/to/debate-hall-state",
+          "PYTHONUTF8": "1",
+          "PYTHONIOENCODING": "utf-8"
+        }
+      }
+    }
+  },
+  "windows_example_mcp_config_json": {
+    "mcpServers": {
+      "debate-hall": {
+        "command": "debate-hall-mcp.exe",
+        "args": [],
+        "env": {
+          "DEBATE_HALL_STATE_DIR": "D:\\agent-state\\debate-hall",
+          "PYTHONUTF8": "1",
+          "PYTHONIOENCODING": "utf-8"
+        }
+      }
+    }
+  },
+  "codex_config_toml_snippet": [
+    "[mcp_servers.debate-hall]",
+    "command = \"debate-hall-mcp\"",
+    "args = []",
+    "",
+    "[mcp_servers.debate-hall.env]",
+    "DEBATE_HALL_STATE_DIR = \"/path/to/debate-hall-state\"",
+    "PYTHONUTF8 = \"1\"",
+    "PYTHONIOENCODING = \"utf-8\""
+  ]
+}
