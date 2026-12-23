@@ -791,6 +791,53 @@ class DebateGuardTests(unittest.TestCase):
             self.assertFalse(rep_u2028.ok)
             self.assertFalse(rep_u2028.metadata["layers"]["seal_valid"])
 
+    def test_strict_header_and_details_reject_whitespace_only_values(self) -> None:
+        base_turns = _make_hashed_turns([("Wind", "P1"), ("Wall", "R1")])
+        cases = [
+            (
+                "blank_open_hard_vetoes",
+                "Review-Only: blank veto field",
+                "AUTH_STATUS: REVIEW_ONLY\nOPEN_HARD_VETOES:   \nRESEARCH_VERIFICATION_STATUS: NONE\n\nBody.\n",
+            ),
+            (
+                "blank_auth_status",
+                "Review-Only: blank auth status",
+                "AUTH_STATUS:   \nOPEN_HARD_VETOES: NONE\nRESEARCH_VERIFICATION_STATUS: NONE\n\nBody.\n",
+            ),
+            (
+                "blank_auth_scope_detail",
+                "Plan-for-Exec: blank detail field",
+                'AUTH_STATUS: AUTHORIZED\nOPEN_HARD_VETOES: NONE\nRESEARCH_VERIFICATION_STATUS: NONE\nAUTH_QUOTE: "go ahead"\nAUTH_SCOPE:   \n\nBody.\n',
+            ),
+            (
+                "blank_auth_quote_detail",
+                "Review-Only: blank quote detail",
+                "AUTH_STATUS: REVIEW_ONLY\nOPEN_HARD_VETOES: NONE\nRESEARCH_VERIFICATION_STATUS: NONE\nAUTH_QUOTE:   \n\nBody.\n",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, topic, synth in cases:
+                with self.subTest(case=name):
+                    p = _write_thread(
+                        tmp,
+                        f"{name}.json",
+                        {
+                            "thread_id": f"2026-12-23-{name}",
+                            "topic": topic,
+                            "mode": "mediated",
+                            "status": "synthesis",
+                            "turns": base_turns,
+                            "synthesis": synth,
+                        },
+                    )
+                    rep = debate_guard.check_thread(p, require_exec_ready=False)
+                    self.assertFalse(rep.ok, msg=f"{name} must fail strict validation")
+                    self.assertFalse(
+                        rep.metadata["layers"]["seal_valid"],
+                        msg=f"{name} must have seal_valid=False",
+                    )
+                    self.assertFalse(rep.metadata["layers"]["exec_ready"])
+
     def test_allow_legacy_is_diagnostic_only_and_never_exec_ready(self) -> None:
         legacy_thread = {
             "thread_id": "2026-12-21-legacy-format",
@@ -1473,6 +1520,103 @@ class InstallerTests(unittest.TestCase):
             )
             self.assertTrue((trailing_dest / "SKILL.md").is_file())
             self.assertNotIn("//scripts", res_trail.stdout)
+
+    def test_installers_exclude_pycache_and_bytecode_and_leave_no_staging_dirs(
+        self,
+    ) -> None:
+        ps_bin = shutil.which("powershell") or shutil.which("pwsh")
+        sh_bin = _find_posix_sh()
+        if not ps_bin and not sh_bin:
+            self.skipTest("Neither PowerShell nor POSIX sh available")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mock_repo = tmp_path / "mock-repo"
+            mock_skill = mock_repo / "skills" / "multi-model-debate"
+            shutil.copytree(REPO_ROOT / "skills" / "multi-model-debate", mock_skill)
+            shutil.copy2(REPO_ROOT / "install.ps1", mock_repo / "install.ps1")
+            shutil.copy2(REPO_ROOT / "install.sh", mock_repo / "install.sh")
+
+            # Inject untracked Python bytecode artifacts inside the skill source tree
+            pycache_dir = mock_skill / "scripts" / "__pycache__"
+            pycache_dir.mkdir(parents=True, exist_ok=True)
+            (pycache_dir / "debate_guard.cpython-312.pyc").write_bytes(b"fake-pyc")
+            (mock_skill / "scripts" / "stray.pyo").write_bytes(b"fake-pyo")
+
+            def _assert_clean_install(dest: Path) -> None:
+                self.assertTrue((dest / "SKILL.md").is_file())
+                self.assertTrue((dest / "scripts" / "debate_guard.py").is_file())
+                self.assertFalse((dest / "scripts" / "__pycache__").exists())
+                bad_artifacts = [
+                    p
+                    for p in dest.rglob("*")
+                    if p.name == "__pycache__" or p.suffix in {".pyc", ".pyo"}
+                ]
+                self.assertEqual(
+                    bad_artifacts,
+                    [],
+                    msg=f"Installer leaked bytecode artifacts: {bad_artifacts}",
+                )
+                leftover_stage = [
+                    p
+                    for p in dest.parent.iterdir()
+                    if p.name.startswith(".multi-model-debate-stage")
+                ]
+                self.assertEqual(
+                    leftover_stage,
+                    [],
+                    msg=f"Installer left staging dir behind: {leftover_stage}",
+                )
+
+            if ps_bin:
+                ps_dest = tmp_path / "out-ps" / "multi-model-debate"
+                for extra in ([], ["-Force"]):
+                    res = subprocess.run(
+                        [
+                            ps_bin,
+                            "-NoProfile",
+                            "-ExecutionPolicy",
+                            "Bypass",
+                            "-File",
+                            str(mock_repo / "install.ps1"),
+                            "-Target",
+                            "custom",
+                            "-CustomPath",
+                            str(ps_dest),
+                            *extra,
+                        ],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        check=False,
+                    )
+                    self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
+                    _assert_clean_install(ps_dest)
+
+            if sh_bin:
+                sh_dest = tmp_path / "out-sh" / "multi-model-debate"
+                sh_script = _to_posix_path(mock_repo / "install.sh")
+                sh_dest_posix = _to_posix_path(sh_dest)
+                for extra in ([], ["--force"]):
+                    res = subprocess.run(
+                        [
+                            sh_bin,
+                            sh_script,
+                            "--target",
+                            "custom",
+                            "--dest",
+                            sh_dest_posix,
+                            *extra,
+                        ],
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        check=False,
+                    )
+                    self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
+                    _assert_clean_install(sh_dest)
 
 
 if __name__ == "__main__":

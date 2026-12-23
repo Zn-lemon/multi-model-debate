@@ -188,10 +188,29 @@ if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
     printf 'ERROR: Destination already exists: %s. Re-run with --force to replace it.\n' "$DEST_DIR" >&2
     exit 1
   fi
-  rm -rf -- "$DEST_DIR"
 fi
 
-mkdir -p -- "$(dirname -- "$DEST_DIR")"
-cp -R -- "$SOURCE_DIR" "$DEST_DIR"
+PARENT_DIR="$(dirname -- "$DEST_DIR")"
+mkdir -p -- "$PARENT_DIR"
+if [ "$PARENT_DIR" = "/" ]; then
+  STAGE_TEMPLATE="/.multi-model-debate-stage.XXXXXX"
+else
+  STAGE_TEMPLATE="${PARENT_DIR}/.multi-model-debate-stage.XXXXXX"
+fi
+STAGE_PARENT="$(mktemp -d "$STAGE_TEMPLATE")"
+trap 'rm -rf -- "$STAGE_PARENT"' EXIT INT TERM
+
+STAGE_PAYLOAD="$STAGE_PARENT/payload"
+cp -R -- "$SOURCE_DIR" "$STAGE_PAYLOAD"
+find "$STAGE_PAYLOAD" -type d -name '__pycache__' -prune -exec rm -rf -- {} +
+find "$STAGE_PAYLOAD" -type f \( -name '*.pyc' -o -name '*.pyo' \) -exec rm -f -- {} +
+
+if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
+  rm -rf -- "$DEST_DIR"
+fi
+mv -- "$STAGE_PAYLOAD" "$DEST_DIR"
+rm -rf -- "$STAGE_PARENT"
+trap - EXIT INT TERM
+
 printf 'Installed multi-model-debate skill to: %s\n' "$DEST_DIR"
 printf 'Next step: run python3 "%s/scripts/debate_guard.py" preflight\n' "$DEST_DIR"

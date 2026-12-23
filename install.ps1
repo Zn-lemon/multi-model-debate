@@ -86,18 +86,16 @@ $destDir = $resolvedDest
 Write-Output "Source: $sourceDir"
 Write-Output "Target: $destDir"
 
+$existingDest = Get-Item -LiteralPath $destDir -Force -ErrorAction SilentlyContinue
 if ($DryRun) {
-    $exists = Test-Path -LiteralPath $destDir
+    $exists = $null -ne $existingDest
     Write-Output "[DRY-RUN] Destination exists: $exists (Force=$Force). No files modified."
     exit 0
 }
 
-if (Test-Path -LiteralPath $destDir) {
-    if (-not $Force) {
-        [Console]::Error.WriteLine("ERROR: Destination already exists: $destDir. Re-run with -Force to replace it.")
-        exit 1
-    }
-    Remove-Item -LiteralPath $destDir -Recurse -Force
+if ($null -ne $existingDest -and -not $Force) {
+    [Console]::Error.WriteLine("ERROR: Destination already exists: $destDir. Re-run with -Force to replace it.")
+    exit 1
 }
 
 $parentDir = Split-Path -Path $destDir -Parent
@@ -105,7 +103,36 @@ if ($parentDir -and -not (Test-Path -LiteralPath $parentDir -PathType Container)
     New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
 }
 
-Copy-Item -LiteralPath $sourceDir -Destination $destDir -Recurse -Force
+$stageParent = Join-Path $parentDir (".multi-model-debate-stage-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$stagePayload = Join-Path $stageParent 'payload'
+New-Item -ItemType Directory -Path $stageParent -Force | Out-Null
+try {
+    Copy-Item -LiteralPath $sourceDir -Destination $stagePayload -Recurse -Force
+    Get-ChildItem -LiteralPath $stagePayload -Directory -Recurse -Force -Filter '__pycache__' |
+        Remove-Item -Recurse -Force
+    Get-ChildItem -LiteralPath $stagePayload -File -Recurse -Force |
+        Where-Object { $_.Extension -in '.pyc', '.pyo' } |
+        Remove-Item -Force
+
+    if ($null -ne $existingDest) {
+        if ($existingDest.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            if ($existingDest.PSIsContainer) {
+                [System.IO.Directory]::Delete($destDir)
+            } else {
+                [System.IO.File]::Delete($destDir)
+            }
+        } else {
+            Remove-Item -LiteralPath $destDir -Recurse -Force
+        }
+    }
+
+    Move-Item -LiteralPath $stagePayload -Destination $destDir
+} finally {
+    if (Test-Path -LiteralPath $stageParent) {
+        Remove-Item -LiteralPath $stageParent -Recurse -Force
+    }
+}
+
 Write-Output "Installed multi-model-debate skill to: $destDir"
 Write-Output "Next step: run python `"$destDir\scripts\debate_guard.py`" preflight"
 exit 0

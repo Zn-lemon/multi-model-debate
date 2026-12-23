@@ -31,9 +31,9 @@
 
 ---
 
-## 3. Distilled Evolution History Behind v1.0 (Sanitized)
+## 3. Distilled Evolution History Behind v1.0–v1.1 (Sanitized)
 
-| ID | Category | Lesson Learned | Resulting Rule in v1.0 |
+| ID | Category | Lesson Learned | Resulting Rule |
 | :--- | :--- | :--- | :--- |
 | `L-01` | `Tooling` | On non-UTF-8 Windows consoles (CP936/GBK), Python MCP servers reading UTF-8 primers crash unless `PYTHONUTF8=1` is set. | Mandatory `PYTHONUTF8=1` & `PYTHONIOENCODING=utf-8` in MCP configs + checked by `debate_guard.py preflight`. |
 | `L-02` | `Debate Governance` | Capping a cross-vendor critic to 1 turn or allowing a proposer to switch into an arbiter mid-session causes confirmation bias and shallow reviews. | Strict **One Session = One Role** + multi-round default (`max_rounds=4, max_turns=12`); protect quota by role boundary, never by gagging turns. |

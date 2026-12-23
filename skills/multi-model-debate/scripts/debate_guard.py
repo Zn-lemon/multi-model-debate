@@ -57,10 +57,10 @@ SEALED_STATUS = "synthesis"
 TOMBSTONE_PREFIX = "[REDACTED:"
 
 _STRICT_HEADER_LINE_RE = re.compile(
-    r"^(AUTH_STATUS|OPEN_HARD_VETOES|RESEARCH_VERIFICATION_STATUS):[ \t]+(.+?)[ \t]*$"
+    r"^(AUTH_STATUS|OPEN_HARD_VETOES|RESEARCH_VERIFICATION_STATUS):[ \t]+(\S.*?)[ \t]*$"
 )
 _STRICT_DETAIL_LINE_RE = re.compile(
-    r"^(AUTH_QUOTE|AUTH_SCOPE|AUTH_ALLOWED_ACTIONS|AUTH_EXCLUDED_ACTIONS):[ \t]+(.+?)[ \t]*$"
+    r"^(AUTH_QUOTE|AUTH_SCOPE|AUTH_ALLOWED_ACTIONS|AUTH_EXCLUDED_ACTIONS):[ \t]+(\S.*?)[ \t]*$"
 )
 _BODY_DIRECTIVE_RE = re.compile(
     r"^\s*(?:(?:[-*+>]|#+|[一二三四五六七八九十]+[、.．]|\d+[.)、])\s*)*"
@@ -1126,12 +1126,12 @@ def check_thread(
 
             # OPEN_HARD_VETOES validation
             raw_veto = canonical.get("OPEN_HARD_VETOES")
-            if raw_veto is None:
+            if not raw_veto:
                 checks.append(
                     CheckItem(
                         "seal_open_hard_vetoes",
                         "error",
-                        "Missing mandatory first-line header field 'OPEN_HARD_VETOES'.",
+                        "Missing or empty mandatory first-line header field 'OPEN_HARD_VETOES'.",
                     )
                 )
             else:

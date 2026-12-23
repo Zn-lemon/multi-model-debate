@@ -2,7 +2,7 @@
 name: multi-model-debate
 description: >-
   Structured, anti-false-consensus cross-vendor multi-model debate and decision
-  governance protocol (Living Protocol v1.0). Use ONLY when explicitly requested
+  governance protocol (Living Protocol v1.1). Use ONLY when explicitly requested
   for complex, high-stakes architecture reviews, research methodology audits,
   strategy stress-tests, or resolving deep technical deadlocks across multiple
   models/clients (such as debate-hall-mcp + an independent CLI critic). Enforces
@@ -13,7 +13,7 @@ description: >-
   Do NOT auto-trigger on routine or straightforward tasks.
 ---
 
-# Multi-Model Adversarial Debate Protocol (Living Protocol v1.0)
+# Multi-Model Adversarial Debate Protocol (Living Protocol v1.1)
 
 > **Living Protocol (Not Frozen Dogma):** Every rule here is a provisional working hypothesis meant to evolve through real-world **Audit -> Refute -> Prove -> Revise**. If a rule becomes bureaucratic or stops paying rent, challenge and delete it.
 

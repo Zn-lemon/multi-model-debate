@@ -3,7 +3,7 @@
 Copy this vendor-neutral block into the global or project `AGENTS.md` of your secondary CLI critic (e.g., OpenAI Codex CLI, Gemini CLI, or any independent review client) so both sides follow identical debate rules.
 
 ```markdown
-## Cross-Vendor Multi-Model Debate Protocol (Living Protocol v1.0)
+## Cross-Vendor Multi-Model Debate Protocol (Living Protocol v1.1)
 
 - **Living Protocol**: Treat these rules as a provisional working hypothesis aimed at **Audit -> Refute -> Prove -> Revise**. Challenge both the proposal AND any protocol rule that causes friction or blind spots.
 - **Explicit Trigger Only**: Never start `debate-hall` autonomously. Participate only when explicitly invoked for a complex/high-stakes audit with a `thread_id` or explicit review prompt.
