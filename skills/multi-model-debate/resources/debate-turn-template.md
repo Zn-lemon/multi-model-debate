@@ -26,12 +26,21 @@ Use this structure for every turn **after** the opening proposal (Wind R2+, Wall
 
 ---
 
-## Mandatory Seal Header (for `close_debate(..., seal=true)`)
+## Mandatory First-Line Seal Header (for `close_debate(..., seal=true)`)
 
-Always end the final `synthesis` string with these three machine-checkable lines (validated by `scripts/debate_guard.py check-thread`):
+Always **begin** the final `synthesis` string on **line 1** (zero leading prose, examples, or Markdown formatting) with these three machine-checkable lines (validated by `<SKILL_DIR>/scripts/debate_guard.py check-thread`), followed immediately by post-header authorization detail fields when applicable:
 
 ```text
-AUTH_STATUS: REVIEW_ONLY | UNAUTHORIZED | AUTHORIZED (quote: "<exact user phrase>")
+AUTH_STATUS: REVIEW_ONLY | UNAUTHORIZED | SCOPED_EXEC | AUTHORIZED
 OPEN_HARD_VETOES: NONE | <VETO-1, VETO-2>
 RESEARCH_VERIFICATION_STATUS: NONE | <brief summary confirming original files untouched and throwaway copies cleaned>
+AUTH_QUOTE: "<exact user authorization phrase>"            # required when AUTH_STATUS is AUTHORIZED or SCOPED_EXEC
+AUTH_SCOPE: <exact target files/modules/stage>             # required for EXEC_READY and SCOPED_EXEC
+AUTH_ALLOWED_ACTIONS: <explicitly permitted actions>       # required for SCOPED_EXEC
+AUTH_EXCLUDED_ACTIONS: <explicitly forbidden actions>      # recommended for SCOPED_EXEC
 ```
+
+> **Strict Format Rules:**
+> - Keep `AUTH_STATUS` as a **bare enum only** — never put `(quote: "...")` or comments on the `AUTH_STATUS` line.
+> - Do not repeat `AUTH_STATUS:`, `OPEN_HARD_VETOES:`, or `RESEARCH_VERIFICATION_STATUS:` as standalone lines later in the synthesis body.
+> - `SCOPED_EXEC` always fails closed (`NEEDS_HUMAN_SCOPE_CHECK`) under `--require-exec-ready` so a human verifies the planned action fits `AUTH_SCOPE` / `AUTH_ALLOWED_ACTIONS`.

@@ -86,7 +86,7 @@ Between Round 1 and Round 2, `Wind`'s original chat window suffered **4 consecut
   1. Adopted `Wall`'s simpler veto check (*"Do both options satisfy all confirmed constraints?"*).
   2. Defaulted unauthorized planning to outputting a decomposition proposal only (never pre-writing tasks).
 - **Preserved 5 explicit Minority Reports with Reversal Conditions** (3 from `Wind`, 2 from `Wall`) rather than erasing disagreements.
-- **Sealed with explicit integrity fields**: `AUTH_STATUS: UNAUTHORIZED (Review-Only)`, `OPEN_HARD_VETOES: NONE (H1–H4 moved to pre-adoption fix list)`, and delivered a **half-page, plain-language 3-option Decision Brief**.
+- **Sealed as a read-only audit with explicit non-authorization**: Recorded `AUTH_STATUS` as unauthorized for execution (explicitly noting that sealing does not authorize modifying formal files), moved H1–H4 to a pre-adoption fix list (with H5 closed), and delivered a **half-page, plain-language 3-option Decision Brief**. *(This audit directly motivated standardizing the strict first-line 3-field seal header — `AUTH_STATUS`, `OPEN_HARD_VETOES`, and `RESEARCH_VERIFICATION_STATUS` — in subsequent protocol versions.)*
 
 ---
 
@@ -94,7 +94,7 @@ Between Round 1 and Round 2, `Wind`'s original chat window suffered **4 consecut
 
 After reading the 30-second brief, the human operator approved the fixes **and added one crucial practical distinction** now built into v1.0 of this skill:
 - **Research-verification tasks** (reading docs, fact-checking claims, writing minimal throwaway reproductions — **red line: never modify originals**) run immediately **without** waiting for landing approval.
-- **Landing / modification tasks** strictly require explicit human authorization quoted in `AUTH_STATUS`.
+- **Landing / modification tasks** strictly require explicit human authorization recorded via a bare-enum `AUTH_STATUS` header plus post-header `AUTH_QUOTE` and `AUTH_SCOPE`.
 
 ---
 

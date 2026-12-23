@@ -29,6 +29,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $sourceDir 'SKILL.md') -PathType Lea
     exit 2
 }
 
+function Resolve-NormalizedPath {
+    param([Parameter(Mandatory)][string]$RawPath)
+    $psResolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RawPath)
+    $full = [System.IO.Path]::GetFullPath($psResolved)
+    $root = [System.IO.Path]::GetPathRoot($full)
+    if ($root -and $full.Length -gt $root.Length) {
+        $full = $full.TrimEnd('\', '/')
+    }
+    return $full
+}
+
 switch ($Target) {
     'antigravity' {
         $destDir = Join-Path $env:USERPROFILE '.gemini\config\skills\multi-model-debate'
@@ -37,20 +48,40 @@ switch ($Target) {
         $destDir = Join-Path $env:USERPROFILE '.codex\skills\multi-model-debate'
     }
     'workspace' {
-        if (-not $WorkspacePath) {
+        if ([string]::IsNullOrWhiteSpace($WorkspacePath)) {
             [Console]::Error.WriteLine('ERROR: -WorkspacePath is required when -Target workspace is used.')
             exit 2
         }
         $destDir = Join-Path $WorkspacePath '.agents\skills\multi-model-debate'
     }
     'custom' {
-        if (-not $CustomPath) {
+        if ([string]::IsNullOrWhiteSpace($CustomPath)) {
             [Console]::Error.WriteLine('ERROR: -CustomPath is required when -Target custom is used.')
             exit 2
         }
         $destDir = $CustomPath
     }
 }
+
+$resolvedSource = Resolve-NormalizedPath (Resolve-Path -LiteralPath $sourceDir).Path
+$resolvedDest = Resolve-NormalizedPath $destDir
+$sourcePrefix = if ($resolvedSource.EndsWith('\')) { $resolvedSource } else { "$resolvedSource\" }
+$destPrefix = if ($resolvedDest.EndsWith('\')) { $resolvedDest } else { "$resolvedDest\" }
+
+if ($resolvedSource.Equals($resolvedDest, [System.StringComparison]::OrdinalIgnoreCase)) {
+    [Console]::Error.WriteLine("ERROR: Destination cannot be the same directory as the skill source: $destDir")
+    exit 2
+}
+if ($resolvedDest.StartsWith($sourcePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    [Console]::Error.WriteLine("ERROR: Destination cannot be inside the skill source directory: $destDir")
+    exit 2
+}
+if ($resolvedSource.StartsWith($destPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    [Console]::Error.WriteLine("ERROR: Destination cannot be an ancestor of the skill source directory: $destDir")
+    exit 2
+}
+
+$destDir = $resolvedDest
 
 Write-Output "Source: $sourceDir"
 Write-Output "Target: $destDir"
@@ -76,5 +107,5 @@ if ($parentDir -and -not (Test-Path -LiteralPath $parentDir -PathType Container)
 
 Copy-Item -LiteralPath $sourceDir -Destination $destDir -Recurse -Force
 Write-Output "Installed multi-model-debate skill to: $destDir"
-Write-Output 'Next step: run python scripts/debate_guard.py preflight inside the installed skill folder.'
+Write-Output "Next step: run python `"$destDir\scripts\debate_guard.py`" preflight"
 exit 0

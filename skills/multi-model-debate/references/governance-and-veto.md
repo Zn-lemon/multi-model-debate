@@ -37,7 +37,7 @@ A single dissenting voice (even 1 against 2) holds a **blocking hard veto** ONLY
 - **Localized freeze**: A hard veto freezes **only the affected slice**; unaffected analysis or design continues.
 - **No zombie counterexamples**: Once a counterexample is factually refuted, it cannot be re-raised unchanged.
 - **1-round clock**: One full round with zero new verifiable evidence ends the dispute.
-- **2-party (`mediated`) non-self-adjudication**: When only two parties exist (no independent `Door`), the proposer may fix the flaw or submit counterevidence, **but may NOT unilaterally declare its own counterevidence decisive** to override a documented hard veto. If both parties still dispute the same concrete evidence, freeze only that slice and escalate to the human (or request an independent third-context `Door`).
+- **2-party (`mediated`) non-self-adjudication**: When only two parties exist (no independent `Door`), the proposer may fix the flaw or submit counterevidence, **but may NOT unilaterally declare its own counterevidence decisive** to override a documented hard veto. A hard veto is lifted in 2-party mode ONLY when the proposer **accepts the constraint and actually withdraws/removes the conflicting action** (or the vetoing critic verifies the concrete fix). Verbal promises to *"fix it later"* while keeping the conflicting action do **not** lift the veto. If both parties still dispute the same concrete evidence, freeze only that slice and escalate to the human (or request an independent third-context `Door`).
 
 #### Concrete Walkthrough: Hard Veto vs. Reversible Preference
 
@@ -59,6 +59,13 @@ Attach a concise 2–3 line **Minority Report + Reversal Condition** ONLY if the
 
 ### Tier 4 — Stalemate Escalation
 If a full round passes with no new verifiable evidence and the remaining disagreement is a pure value trade-off (e.g., speed vs. maximum rigor, minimal MVP vs. future extensibility), stop debating immediately and issue a **Plain-Language Half-Page Decision Brief**.
+
+### Traceable Evidence Ledger & Protected Unique Outliers
+- Keep **who discovered a finding**, **who verified it**, and **who holds decision authority** distinct.
+- In final syntheses, link each decision-changing finding back to its originating turn with `{turn pointer | key assumption | strongest counterexample | verification status}` (never copy private source dumps into public summaries).
+- Multiple models repeating or paraphrasing the same primary source count as **1 piece of evidence**, not multiple confirming votes.
+- A single verifiable counterexample can overturn a claim; a unique but unverified minority insight belongs in an explicit **"Open-to-Verify" checklist** — neither silently dropped by the synthesizer nor promoted to settled fact.
+- Keep user outputs to **two minimal formats**: a **value-prioritized list** for pure open exploration, and a **fixed 4-part plain-language half-page decision brief** when a real One-Way Door trade-off requires human sign-off.
 
 ---
 

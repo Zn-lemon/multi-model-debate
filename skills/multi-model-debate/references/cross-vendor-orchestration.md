@@ -10,6 +10,7 @@ This guide documents how to run real cross-vendor multi-model debates using exte
 | :--- | :--- | :--- | :--- |
 | **Routine task / quick check** | Single session (NO debate) | None | 0 |
 | **Standard complex audit (Default)** | **2 independent contexts**: Orchestrator/Proposer (`Wind`, Vendor A) + Read-Only CLI Critic (`Wall`, Vendor B) | `mediated` (**mandatory** for 2 parties) | Near-zero (Orchestrator invokes CLI critic directly via shell) |
+| **Mid-high-stakes 2+1 check (Optional experimental)** | **2-party `mediated` rounds + optional final independent `Door` check** | `mediated` | Low (single final independent verification pass; experimental, not default) |
 | **Highest-stakes 3-vendor audit (Experimental)** | **3 independent contexts**: Window 1 (`Door` arbiter + drives CLI `Wall`, Vendors C + B) + Window 2 (`Wind` proposer, Vendor A) sharing one `debate-hall-mcp` state directory | `fixed` (`Wind -> Wall -> Door`) | ~2 short pings per round ("continue") — zero copy-pasting |
 
 > **Rule of thumb:** Default to **2-party `mediated`** unless the stakes genuinely justify a 3rd independent arbiter (`Door`). Never run `fixed` 3-party mode with only 2 real contexts (a proposer must never moonlight as its own `Door`).
@@ -23,7 +24,10 @@ Externalized state means all turns live in a single local JSON thread file (with
 1. Install [`debate-hall-mcp`](https://github.com/elevanaltd/debate-hall-mcp) (e.g., via `uv tool install debate-hall-mcp` or `pipx install debate-hall-mcp`).
 2. Pick a dedicated state directory **outside** your source repositories (so private drafts are never accidentally committed to Git).
 3. Configure **every** participating MCP client to point at the exact same `DEBATE_HALL_STATE_DIR` and enforce UTF-8 (see [`../resources/mcp-config.example.json`](../resources/mcp-config.example.json)).
-4. **Restart / reload MCP clients after editing config files** and run `python scripts/debate_guard.py preflight` plus a smoke `get_debate` check to verify both clients see the same directory.
+4. **Restart / reload MCP clients after editing config files** and run `python "<SKILL_DIR>/scripts/debate_guard.py" preflight` (read-only by default; add `--check-writable` only when explicitly probing write access) plus a shared `get_debate` check on an existing thread from both clients to verify they read the same turn count and latest turn.
+5. **Know `debate-hall-mcp v0.5.0` behavioral boundaries**:
+   - `get_debate` still injects a `System` OCTAVE preamble even when `init_debate(..., octave_mode=False)` is passed (inspect actual returned text rather than assuming the flag strips it).
+   - `close_debate(..., seal=true)` does **not** cryptographically sign the on-disk JSON file; turn SHA-256 covers `turns[]` only, leaving `synthesis` outside the turn hash chain.
 
 ### Why Externalized State Matters (Real Crash Recovery)
 In real long-running debates, an IDE window or OAuth session can drop mid-debate (e.g., repeated EOF auth errors). When debate state lives externally in `debate-hall`:
@@ -37,18 +41,20 @@ In real long-running debates, an IDE window or OAuth session can drop mid-debate
 When your primary IDE/agent runs on Vendor A (e.g., Antigravity / Gemini CLI) and you want an independent Vendor B critic (e.g., OpenAI Codex CLI), driving the critic from the shell in **read-only sandbox mode** keeps both contexts isolated while avoiding manual copy-paste:
 
 ### Best Practices for CLI Critic Invocations
-1. **Verify binary version & active model/effort first**:
-   - Inspect the CLI startup banner (e.g., CLI version, model name, reasoning effort) and log it as **`runtime-verified`** in the debate turn header.
-   - Pin model and reasoning effort explicitly via CLI flags (do not silently rely on stale config defaults).
-2. **Enforce read-only sandboxing**:
-   - Always pass read-only sandbox flags (e.g., `-s read-only`) during `Review-Only` or proposal critique turns so the critic physically cannot mutate project files.
-   - If the critic must run a research-verification experiment, run it only on a throwaway copy in a temp folder and delete the temp folder afterwards.
-3. **Pass distilled context, not raw dumps**:
-   - Give the critic the exact `thread_id`, a crisp scope summary, and exact `file:line` pointers to inspect directly.
-4. **Preserve session continuity without blowing quota**:
-   - Resume the same critic session across rounds (`exec resume <session_id>`) so it remembers its prior analysis, **AND** explicitly instruct resumption prompts:
-     > *"Prioritize already-verified local files and the shared debate thread; do not run redundant broad web searches unless a specific new claim requires external verification."*
-   - High/max reasoning tiers combined with long multi-round web searches can consume 150k–200k+ tokens quickly. Consider using `high`/`xhigh` for iterative rounds and reserving maximum reasoning effort for critical final verification turns.
+1. **Verify binary version & active model/effort on BOTH fresh start and resume**:
+   - Inspect the CLI startup banner (CLI version, active model, reasoning effort, workspace, and sandbox mode) and log it as **`runtime-verified`** in the debate turn header.
+   - Pin model, reasoning effort, and read-only sandbox explicitly via CLI flags or a dedicated local read-only profile — do not silently rely on writable global defaults, and **never assume `exec resume` accepts the same top-level `-s` / `-p` flags** (verify effective sandbox settings on resume, e.g., via `-c sandbox_mode=read-only` where supported; abort if read-only enforcement cannot be verified).
+2. **Separate three permission boundaries**:
+   - **(a) Filesystem read-only sandboxing** (prevents repo mutations),
+   - **(b) Permitted MCP write actions** (e.g., strictly `add_turn` to the target thread), and
+   - **(c) Private data disclosure boundary** (deciding which files/snippets may be sent to an external model at all).
+   - If the critic runs a research-verification experiment, run it only on a throwaway copy in memory or a temp folder and delete the temp folder afterwards.
+3. **Pass a 3-part separated brief and bound shell output**:
+   - Separate **Original Constraints**, **Locatable Primary Pointers (`file:line`)**, and **Proposer's Interpretation**, and require the critic to inspect at least one adjacent falsification path outside the cited lines.
+   - Cap shell inspection stdout by **both** line count (`<= 80` lines) AND size (`<= 6 KB`) so giant single-line JSON dumps never flood context or blow token budgets.
+4. **Preserve session continuity without silent downgrades**:
+   - Resume the same critic session across rounds (`exec resume <session_id>`) with **Delta-Only** prompts instructing it to inspect only newly changed evidence instead of repeating broad scans or web searches.
+   - **Never** silently downgrade the user-specified model or thinking effort based on guessed quota limits. Record unavailable usage metrics as `UNKNOWN` and distinguish per-turn delta from cumulative session totals.
 
 ---
 

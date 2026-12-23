@@ -6,7 +6,7 @@
 
 **[中文文档 (README_CN.md)](./README_CN.md)**
 
-A lightweight, battle-tested **Agent Skill** and governance protocol for running **structured, multi-round, cross-vendor AI debates** — designed to eliminate sycophancy, false consensus, majority-vote bias, and wall-of-text review dumps.
+A lightweight, battle-tested **Agent Skill** and governance protocol for running **structured, multi-round, cross-vendor AI debates** — designed to counter sycophancy, false consensus, majority-vote bias, and wall-of-text review dumps.
 
 > **Living Protocol (Not Frozen Dogma):** This protocol is a working hypothesis meant to evolve through real-world **Audit -> Refute -> Prove -> Revise**. Delete any rule that stops paying rent.
 
@@ -14,14 +14,14 @@ A lightweight, battle-tested **Agent Skill** and governance protocol for running
 
 ## Why This Exists
 
-When you ask multiple AI models to review an architecture, research methodology, or high-stakes plan without structure, four predictable failure modes happen:
+When you ask multiple AI models to review an architecture, research methodology, or high-stakes plan without structure, four recurring failure modes often appear:
 
 1. **Polite false consensus**: Models agree prematurely without testing concrete counterexamples or revising their own assumptions.
 2. **Same-vendor majority crush (`2:1`)**: Two sessions from the same model family outvote one independent cross-vendor critic — even when the minority holds a verifiable counterexample.
 3. **Unchecked execution bleed**: A read-only review gets "sealed" and silently turns into unauthorized edits or broken follow-up work.
 4. **Human fatigue**: You get buried under 3,000 lines of raw debate transcripts and jargon instead of a clear decision you can make in 30 seconds.
 
-`multi-model-debate` solves these with a **pure, dependency-light debate methodology** (zero task-graph or mail-bus bloat) backed by externalized state (`debate-hall-mcp`) and a zero-dependency validator script (`debate_guard.py`).
+`multi-model-debate` counters these with a **pure, dependency-light debate methodology** (zero task-graph or mail-bus bloat) backed by externalized state (`debate-hall-mcp`) and a zero-dependency validator script (`debate_guard.py`).
 
 ---
 
@@ -34,7 +34,7 @@ When you ask multiple AI models to review an architecture, research methodology,
 | **3. One Session = One Role** | Prevents role drift and confirmation bias (never turn a proposer into its own neutral arbiter). |
 | **4. Anti-False-Consensus Turn Contract** | Every turn after the opening proposal must include: **Specific Refutations (`file:line` / counterexample)**, **Evidence**, **Diff of Thinking**, and **Minority Dissent + Reversal Conditions**. Early-stops after 1 full round with no new evidence. |
 | **5. Non-Voting 4-Tier Resolution** | Abolishes simple majority voting: `Verifiable Evidence > Minority Hard-Veto > DRI Reversible Decision > Human Escalation`. |
-| **6. Research-Verification vs. Landing Gate** | Read-only research, citation checks, and throwaway-copy repro experiments can run immediately (red line: **never touch originals**). Modifying real files requires explicit human authorization quoted in `AUTH_STATUS`. |
+| **6. Research-Verification vs. Landing Gate** | Read-only research, citation checks, and throwaway-copy repro experiments can run immediately (red line: **never touch originals**). Modifying real files requires explicit human authorization recorded via a bare-enum `AUTH_STATUS` header plus post-header `AUTH_QUOTE` and `AUTH_SCOPE` (`SCOPED_EXEC` always fails closed for human scope check). |
 | **7. Plain-Language Half-Page Decision Brief** | Escalates only One-Way Doors (5 objective red lines) in a fixed 4-part, jargon-free half-page brief readable in 30 seconds. |
 
 ---
@@ -100,11 +100,17 @@ To let two or three independent AI sessions read and write the same structured d
 ### 3. Run the Preflight & Seal Validator
 
 ```bash
-# Check UTF-8 env, state directory, and available CLIs
+# Check UTF-8 env, state directory, and available CLIs (read-only by default; add --check-writable to probe writes)
 python skills/multi-model-debate/scripts/debate_guard.py preflight
 
-# Verify a debate thread meets seal & authorization integrity rules
+# Verify a debate thread across RECORD_VALID / SEAL_VALID / EXEC_READY layers
 python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/thread.json
+
+# Strict execution-gate precondition check (SCOPED_EXEC always exits non-zero; never auto-dispatch from exit 0 alone)
+python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/thread.json --require-exec-ready
+
+# Diagnostic-only inspection of pre-v1.1 Markdown-formatted threads (never grants EXEC_READY)
+python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/old-thread.json --allow-legacy
 ```
 
 ### 4. Trigger a Multi-Model Debate
@@ -143,7 +149,7 @@ multi-model-debate/
 ├── scripts/
 │   └── privacy_audit.py                             # Automated privacy & repository hygiene scanner
 └── tests/
-    └── test_scripts.py                              # Unit & integration tests
+    └── test_scripts.py                              # Unit, installer, and security regression tests
 ```
 
 ---
@@ -163,11 +169,14 @@ We stress-tested an earlier draft of this very workflow in a **real 2-round, 6-t
 ## Verification & Privacy Audit
 
 ```bash
-# Run automated unit tests
+# Run automated unit, installer, and security regression tests
 python -m unittest discover -s tests -v
 
-# Run automated privacy & hygiene audit
+# Run automated privacy & hygiene audit (public-safe redacted output by default; omits paths and values)
 python scripts/privacy_audit.py
+
+# Show relative file paths for local triage only (matched values remain redacted)
+python scripts/privacy_audit.py --show-paths
 ```
 
 ---

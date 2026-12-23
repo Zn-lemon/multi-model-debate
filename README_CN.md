@@ -14,14 +14,14 @@
 
 ## 为什么需要这套协议？
 
-直接把多个 AI 模型拉到一起讨论架构、科研框架或高风险方案时，如果没有结构化约束，几乎必然出现四种失效模式：
+直接把多个 AI 模型拉到一起讨论架构、科研框架或高风险方案时，如果没有结构化约束，常常会出现四种典型失效模式：
 
 1. **客套与虚假共识**：模型互相顺着说，不构造可检验反例，也不真正修正自己的隐含假设。
 2. **同源多数票碾压（`2:1`）**：两个同厂商窗口联手压倒一个异构独立评审，即使少数派手握确凿反例。
 3. **只读评审悄悄越权落地**：辩论刚一“封存”，后续会话就误以为已获修改授权，直接改写原文件。
 4. **人类被长篇黑话淹没**：讨论结束甩给你几千字原始辩论记录和术语堆砌，人看得比自己做还累。
 
-`multi-model-debate` 用一套**纯讨论、零重型依赖**的协议 + 外置状态（`debate-hall-mcp`）+ 零依赖 Python 校验脚本（`debate_guard.py`）根治这四个问题。
+`multi-model-debate` 用一套**纯讨论、零重型依赖**的协议 + 外置状态（`debate-hall-mcp`）+ 零依赖 Python 校验脚本（`debate_guard.py`）系统性地约束和缓解这四个问题。
 
 ---
 
@@ -34,7 +34,7 @@
 | **3. 严格一会话一角色** | 会话启动后固定单一角色，绝不让提案方在中途兼任中立裁判，杜绝确认偏误。 |
 | **4. 反虚假共识四要件发言契约** | 首轮提案之后，每轮发言必须包含：**具体反驳点（含 `file:line` 或反例）**、**实证/推演依据**、**本轮修正清单（Diff of Thinking）**、**少数派保留意见（含反转触发条件）**。连续 1 完整轮无新证据自动早停。 |
 | **5. 废除多数投票的四层裁决** | 绝不允许 `2:1` 压人：`实证裁决 > 少数派硬否决 > 主责可逆拍板 > 升级人类裁定`。 |
-| **6. 调研验证放行 vs. 落地修改授权闸门** | 讨论期间可随时开展**调研验证任务**（查资料、核引文、写最小复现、在临时副本跑实验，**红线：绝不改原文件**）；真正修改正式文件必须获得用户明确授权并原话引用至 `AUTH_STATUS`。 |
+| **6. 调研验证放行 vs. 落地修改授权闸门** | 讨论期间可随时开展**调研验证任务**（查资料、核引文、写最小复现、在临时副本跑实验，**红线：绝不改原文件**）；真正修改正式文件必须获得用户明确授权，在首行三字段头标明裸枚举 `AUTH_STATUS` 并在头后独立字段记录 `AUTH_QUOTE` 与 `AUTH_SCOPE`（局部授权 `SCOPED_EXEC` 永远返回非零并交人类核对）。 |
 | **7. 说人话的半页纸决策简报** | 局部可逆小问题（双向门）自决留痕不扰民；仅命中单向门 5 条红线时暂停，输出固定 4 段、尽量不带术语的半页纸简报，让人 30 秒拍板。 |
 
 ---
@@ -100,11 +100,17 @@ cd multi-model-debate
 ### 3. 运行环境体检与封存校验脚本
 
 ```bash
-# 检查 UTF-8 环境、辩论状态目录与本地工具链
+# 检查 UTF-8 环境、辩论状态目录与本地工具链（默认纯只读；加 --check-writable 才执行写盘探测）
 python skills/multi-model-debate/scripts/debate_guard.py preflight
 
-# 校验已封存或进行中的辩论线程 JSON 是否符合授权与否决规范
+# 分层校验辩论线程 JSON（输出 RECORD_VALID / SEAL_VALID / EXEC_READY）
 python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/thread.json
+
+# 严格校验是否满足执行格式前置条件（SCOPED_EXEC 始终返回非零交人工核对；不自动派工）
+python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/thread.json --require-exec-ready
+
+# 历史旧格式只读诊断（严禁与 --require-exec-ready 联用，永不授予 EXEC_READY）
+python skills/multi-model-debate/scripts/debate_guard.py check-thread /path/to/old-thread.json --allow-legacy
 ```
 
 ### 4. 在对话中启动多模型讨论
@@ -163,11 +169,14 @@ multi-model-debate/
 ## 本地测试与脱敏自检
 
 ```bash
-# 运行自动化测试
+# 运行自动化测试（含安全回归、跨版本兼容与安装脚本测试）
 python -m unittest discover -s tests -v
 
-# 运行隐私信息与仓库合规扫描
+# 运行隐私信息与仓库合规扫描（默认对敏感原值与相对路径全脱敏，适合公开日志）
 python scripts/privacy_audit.py
+
+# 仅限本机排查时显示相对路径（命中原值仍始终脱敏）
+python scripts/privacy_audit.py --show-paths
 ```
 
 ---

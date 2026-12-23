@@ -17,15 +17,18 @@ DRY_RUN=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --target)
-      TARGET="${2:-}"
+      [ "$#" -ge 2 ] || { printf 'ERROR: --target requires a value.\n' >&2; exit 2; }
+      TARGET="$2"
       shift 2
       ;;
     --workspace)
-      WORKSPACE="${2:-}"
+      [ "$#" -ge 2 ] || { printf 'ERROR: --workspace requires a value.\n' >&2; exit 2; }
+      WORKSPACE="$2"
       shift 2
       ;;
     --dest)
-      CUSTOM_DEST="${2:-}"
+      [ "$#" -ge 2 ] || { printf 'ERROR: --dest requires a value.\n' >&2; exit 2; }
+      CUSTOM_DEST="$2"
       shift 2
       ;;
     --force)
@@ -47,7 +50,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+SCRIPT_DIR="$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)"
 SOURCE_DIR="$SCRIPT_DIR/skills/multi-model-debate"
 
 if [ ! -f "$SOURCE_DIR/SKILL.md" ]; then
@@ -57,20 +60,28 @@ fi
 
 case "$TARGET" in
   antigravity)
+    if [ -z "${HOME:-}" ]; then
+      printf 'ERROR: HOME environment variable is not set.\n' >&2
+      exit 2
+    fi
     DEST_DIR="$HOME/.gemini/config/skills/multi-model-debate"
     ;;
   codex)
+    if [ -z "${HOME:-}" ]; then
+      printf 'ERROR: HOME environment variable is not set.\n' >&2
+      exit 2
+    fi
     DEST_DIR="$HOME/.codex/skills/multi-model-debate"
     ;;
   workspace)
-    if [ -z "$WORKSPACE" ]; then
+    if [ -z "$(printf '%s' "$WORKSPACE" | tr -d ' \t')" ]; then
       printf 'ERROR: --workspace is required when --target workspace is used.\n' >&2
       exit 2
     fi
     DEST_DIR="$WORKSPACE/.agents/skills/multi-model-debate"
     ;;
   custom)
-    if [ -z "$CUSTOM_DEST" ]; then
+    if [ -z "$(printf '%s' "$CUSTOM_DEST" | tr -d ' \t')" ]; then
       printf 'ERROR: --dest is required when --target custom is used.\n' >&2
       exit 2
     fi
@@ -82,11 +93,89 @@ case "$TARGET" in
     ;;
 esac
 
+# Strip trailing slashes (preserving root "/") so cp -R works portably across GNU/BSD
+while [ "$DEST_DIR" != "/" ]; do
+  case "$DEST_DIR" in
+    */) DEST_DIR="${DEST_DIR%/}" ;;
+    *) break ;;
+  esac
+done
+
+resolve_path() {
+  p="$1"
+  case "$p" in
+    /*) ;;
+    *) p="$(pwd -P)/$p" ;;
+  esac
+  set -f
+  IFS=/
+  norm=""
+  for comp in $p; do
+    case "$comp" in
+      ""|".") ;;
+      "..")
+        if [ -n "$norm" ]; then
+          norm="${norm%/*}"
+        fi
+        ;;
+      *) norm="$norm/$comp" ;;
+    esac
+  done
+  [ -n "$norm" ] || norm="/"
+
+  cur="$norm"
+  tail_parts=""
+  while [ ! -d "$cur" ]; do
+    base="${cur##*/}"
+    parent="${cur%/*}"
+    [ -n "$parent" ] || parent="/"
+    if [ "$parent" = "$cur" ]; then
+      break
+    fi
+    if [ -z "$tail_parts" ]; then
+      tail_parts="$base"
+    else
+      tail_parts="$base/$tail_parts"
+    fi
+    cur="$parent"
+  done
+  phys="$(CDPATH= cd -P -- "$cur" && pwd -P)"
+  if [ -z "$tail_parts" ]; then
+    printf '%s\n' "$phys"
+  elif [ "$phys" = "/" ]; then
+    printf '/%s\n' "$tail_parts"
+  else
+    printf '%s/%s\n' "$phys" "$tail_parts"
+  fi
+}
+
+RESOLVED_DEST="$(resolve_path "$DEST_DIR")"
+if [ "$RESOLVED_DEST" = "$SOURCE_DIR" ]; then
+  printf 'ERROR: Destination cannot be the same directory as the skill source: %s\n' "$DEST_DIR" >&2
+  exit 2
+fi
+case "$RESOLVED_DEST" in
+  "$SOURCE_DIR"/*)
+    printf 'ERROR: Destination cannot be inside the skill source directory: %s\n' "$DEST_DIR" >&2
+    exit 2
+    ;;
+esac
+if [ "$RESOLVED_DEST" = "/" ]; then
+  printf 'ERROR: Destination cannot be an ancestor of the skill source directory: %s\n' "$DEST_DIR" >&2
+  exit 2
+fi
+case "$SOURCE_DIR" in
+  "$RESOLVED_DEST"/*)
+    printf 'ERROR: Destination cannot be an ancestor of the skill source directory: %s\n' "$DEST_DIR" >&2
+    exit 2
+    ;;
+esac
+
 printf 'Source: %s\n' "$SOURCE_DIR"
 printf 'Target: %s\n' "$DEST_DIR"
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  if [ -e "$DEST_DIR" ]; then
+  if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
     printf '[DRY-RUN] Destination exists: true (force=%s). No files modified.\n' "$FORCE"
   else
     printf '[DRY-RUN] Destination exists: false (force=%s). No files modified.\n' "$FORCE"
@@ -94,15 +183,15 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 
-if [ -e "$DEST_DIR" ]; then
+if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
   if [ "$FORCE" -ne 1 ]; then
     printf 'ERROR: Destination already exists: %s. Re-run with --force to replace it.\n' "$DEST_DIR" >&2
     exit 1
   fi
-  rm -rf "$DEST_DIR"
+  rm -rf -- "$DEST_DIR"
 fi
 
-mkdir -p "$(dirname "$DEST_DIR")"
-cp -R "$SOURCE_DIR" "$DEST_DIR"
+mkdir -p -- "$(dirname -- "$DEST_DIR")"
+cp -R -- "$SOURCE_DIR" "$DEST_DIR"
 printf 'Installed multi-model-debate skill to: %s\n' "$DEST_DIR"
 printf 'Next step: run python3 "%s/scripts/debate_guard.py" preflight\n' "$DEST_DIR"
